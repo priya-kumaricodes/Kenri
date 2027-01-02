@@ -192,6 +192,7 @@ function Dashboard({ client, pendingProgram, onClearProgram }: {
   );
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const selectAllEligibleRef = useRef<HTMLInputElement>(null);
+  const currentItemRef = useRef<Proposal | null>(null);
 
   useEffect(() => {
     if (pendingProgram) setWorkspaceTab("account");
@@ -218,17 +219,22 @@ function Dashboard({ client, pendingProgram, onClearProgram }: {
       if (!active) return;
       if (list.error) { setError(list.error.message); return; }
       const loadedProposals = list.data as Proposal[];
-      setProposals(loadedProposals);
       let activeProposal = loadedProposals.find(({ id }) => id === selected) ?? null;
+      let nextOutside: Proposal | null = null;
       if (selected && !activeProposal) {
         const record = await client.from("workspace_proposals").select("*").eq("id", selected).maybeSingle();
         if (!active) return;
-        if (record.error) setError(record.error.message);
-        activeProposal = record.data as Proposal | null;
-        setOutsideQueue(activeProposal);
-      } else {
-        setOutsideQueue(null);
+        if (record.error) {
+          setError(record.error.message);
+          // Retain the previously loaded record on transient fetch errors so unattached rule edits survive.
+          const previousSelected = currentItemRef.current?.id === selected ? currentItemRef.current : null;
+          nextOutside = activeProposal = previousSelected;
+        } else {
+          nextOutside = activeProposal = record.data as Proposal | null;
+        }
       }
+      setProposals(loadedProposals);
+      setOutsideQueue(nextOutside);
       const loadedLive = liveList.error ? [] : (liveList.data as LiveProgram[]);
       if (liveList.error) setError(liveList.error.message);
       else setLivePrograms(loadedLive);
@@ -328,6 +334,9 @@ function Dashboard({ client, pendingProgram, onClearProgram }: {
   }, [client, selected, refresh]);
 
   const item = proposals.find((proposal) => proposal.id === selected) ?? (outsideQueue?.id === selected ? outsideQueue : null);
+  useEffect(() => {
+    currentItemRef.current = item;
+  }, [item]);
   const activeRevisingLive = revisingLive
     ? (livePrograms.find((live) => live.id === revisingLive.id) ?? revisingLive)
     : null;

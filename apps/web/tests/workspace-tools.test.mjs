@@ -112,6 +112,17 @@ test("WorkspaceTools uses stable rule keys, localToday(), and Download rulepack 
   assert.match(src, /Each condition must have a non-empty Input ID\./);
 });
 
+test("workspace load() resolves off-page selected proposal before updating queue state", () => {
+  const workspaceSrc = readFileSync(join(root, "apps/web/src/app/workspace/workspace.tsx"), "utf8");
+  const fetchIdx = workspaceSrc.indexOf('client.from("workspace_proposals").select("*").eq("id", selected).maybeSingle()');
+  const setProposalsIdx = workspaceSrc.indexOf("setProposals(loadedProposals);");
+  const setOutsideIdx = workspaceSrc.indexOf("setOutsideQueue(nextOutside);");
+  assert.ok(fetchIdx !== -1 && setProposalsIdx !== -1 && setOutsideIdx !== -1);
+  assert.ok(fetchIdx < setProposalsIdx);
+  assert.ok(setProposalsIdx < setOutsideIdx);
+  assert.match(workspaceSrc, /currentItemRef\.current\?\.id === selected/);
+});
+
 test("WorkspaceTools resets hydratedProposalIdRef when initialProposal clears (#627)", () => {
   const src = readFileSync(join(root, "apps/web/src/app/workspace/workspace-tools.tsx"), "utf8");
   assert.match(
